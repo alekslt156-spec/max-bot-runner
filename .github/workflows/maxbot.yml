@@ -1,0 +1,58 @@
+name: MAX bot tick
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: maxbot-tick
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Проверка связи с MAX
+        run: |
+          code=$(curl -sS -m 25 -o /dev/null -w "%{http_code}" https://platform-api2.max.ru/me || true)
+          echo "MAX ответил: $code"
+          if [ "$code" = "000" ] || [ -z "$code" ]; then
+            echo "::error::Сеть до MAX из облака не работает"
+            exit 1
+          fi
+
+      - name: Забрать код и базу из закрытого репозитория
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          git clone --quiet "https://x-access-token:${SYNC_TOKEN}@github.com/alekslt156-spec/max-bot-dzen.git" bot
+          git -C bot config user.name "max-bot-cloud"
+          git -C bot config user.email "max-bot-cloud@users.noreply.github.com"
+
+      - name: Pillow для графика недельного отчёта
+        run: python3 -m pip install --quiet --disable-pip-version-check pillow
+
+      - name: Один заход бота (опрос 4 минуты)
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+        run: cd bot && python3 cloud_run.py --budget 240
+
+      - name: Вернуть базу в закрытый репозиторий
+        if: always()
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          cd bot
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Состояние не менялось, коммит не нужен."
+            exit 0
+          fi
+          git commit --quiet -m "Состояние: $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push --quiet origin HEAD:main
+          echo "Состояние сохранено."
