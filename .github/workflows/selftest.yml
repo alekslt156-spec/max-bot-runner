@@ -1,0 +1,38 @@
+name: Проверка кода без сети
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Забрать код из закрытого репозитория
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          git clone --quiet "https://x-access-token:${SYNC_TOKEN}@github.com/alekslt156-spec/max-bot-dzen.git" bot
+
+      - name: Pillow для графика недельного отчёта
+        run: python3 -m pip install --quiet --disable-pip-version-check pillow
+
+      - name: Самопроверка логики бота без сети
+        run: |
+          cd bot
+          rm -f maxbot.db
+          python3 cloud_run.py --selftest
+
+      - name: Проверить запись в закрытый репозиторий
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          cd bot
+          git config user.name "max-bot-selftest"
+          git config user.email "max-bot-selftest@users.noreply.github.com"
+          git commit --quiet --allow-empty -m "Проверка записи из облака: $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push --quiet origin HEAD:main
+          echo "запись в закрытый репозиторий работает"
