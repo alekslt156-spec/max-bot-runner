@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "normal или selftest"
+        required: false
+        default: "normal"
 
 concurrency:
   group: maxbot-tick
@@ -28,13 +33,21 @@ jobs:
       - name: Pillow для графика недельного отчёта
         run: python3 -m pip install --quiet --disable-pip-version-check pillow
 
+      - name: Самопроверка кода без сети
+        if: inputs.mode == 'selftest'
+        run: |
+          cd bot
+          rm -f maxbot.db
+          python3 cloud_run.py --selftest
+
       - name: Один заход бота (опрос 4 минуты)
+        if: inputs.mode != 'selftest'
         env:
           MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
         run: cd bot && python3 cloud_run.py --budget 240
 
       - name: Вернуть базу в закрытый репозиторий
-        if: always()
+        if: always() && inputs.mode != 'selftest'
         env:
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
         run: |
