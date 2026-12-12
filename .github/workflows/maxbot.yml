@@ -17,15 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
-      - name: Проверка связи с MAX
-        run: |
-          code=$(curl -sS -m 25 -o /dev/null -w "%{http_code}" https://platform-api2.max.ru/me || true)
-          echo "MAX ответил: $code"
-          if [ "$code" = "000" ] || [ -z "$code" ]; then
-            echo "::error::Сеть до MAX из облака не работает"
-            exit 1
-          fi
-
       - name: Забрать код и базу из закрытого репозитория
         env:
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
